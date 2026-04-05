@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Etching press</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@400;500&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #f5f2eb;
+    --bg-panel: #eae6dd;
+    --text: #2a2520;
+    --text-muted: #7a7568;
+    --accent: #8b4513;
+    --border: #d4cfc5;
+    --canvas-bg: #faf8f3;
+  }
+  body { font-family: 'DM Sans', system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; }
+  .sidebar { width: 340px; min-width: 340px; background: var(--bg-panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; height: 100vh; overflow-y: auto; }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .sidebar-header { padding: 24px 20px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; justify-content: space-between; }
+  .sidebar-header h1 { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+  .sidebar-header .version { font-size: 11px; color: var(--text-muted); font-family: 'DM Mono', monospace; font-weight: 300; }
+  .section { padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .section-title { font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 10px; }
+  .control-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .control-row:last-child { margin-bottom: 0; }
+  .control-row label { font-size: 12px; font-weight: 400; min-width: 80px; white-space: nowrap; }
+  .control-row .slider-wrap { display: flex; align-items: center; gap: 8px; flex: 1; margin-left: 12px; }
+  input[type="range"] { flex: 1; height: 3px; -webkit-appearance: none; appearance: none; background: var(--border); border-radius: 2px; outline: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--text); cursor: pointer; border: 2px solid var(--bg-panel); }
+  .val { font-family: 'DM Mono', monospace; font-size: 11px; min-width: 30px; text-align: right; color: var(--text-muted); }
+  .btn-row { display: flex; gap: 6px; }
+  button { font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 400; padding: 7px 14px; border: 1px solid var(--border); background: var(--canvas-bg); color: var(--text); border-radius: 4px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.03em; }
+  button:hover { background: var(--text); color: var(--canvas-bg); border-color: var(--text); }
+  button.sm { padding: 3px 8px; font-size: 10px; }
+  .upload-zone { border: 1.5px dashed var(--border); border-radius: 6px; padding: 16px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; }
+  .upload-zone:hover { border-color: var(--text-muted); background: rgba(0,0,0,0.02); }
+  .upload-zone p { font-size: 11px; color: var(--text-muted); font-family: 'DM Mono', monospace; }
+  .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-zone.has-image { padding: 6px; }
+  .upload-zone.has-image img { max-width: 100%; max-height: 100px; border-radius: 3px; display: block; margin: 0 auto; }
+  .upload-row { display: flex; gap: 8px; }
+  .upload-row .upload-zone { flex: 1; }
+  .upload-label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .canvas-area { flex: 1; display: flex; align-items: center; justify-content: center; background: var(--canvas-bg); position: relative; overflow: hidden; }
+  #outputCanvas { max-width: 92%; max-height: 92%; }
+  .canvas-area .hint { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text-muted); text-align: center; line-height: 1.8; }
+  .layer-item { background: var(--canvas-bg); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; margin-bottom: 6px; }
+  .layer-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .lh-left { display: flex; align-items: center; gap: 6px; }
+  .layer-header span { font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500; }
+  .layer-controls .control-row { margin-bottom: 5px; }
+  .layer-controls label { font-size: 11px; min-width: 60px; }
+  .layer-controls .val { font-size: 10px; min-width: 26px; }
+  select { font-family: 'DM Mono', monospace; font-size: 11px; padding: 3px 6px; border: 1px solid var(--border); background: var(--canvas-bg); color: var(--text); border-radius: 3px; cursor: pointer; }
+  .checkbox-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .checkbox-row label { font-size: 11px; cursor: pointer; }
+  .checkbox-row input[type="checkbox"] { cursor: pointer; width: 13px; height: 13px; }
+  .status-bar { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-muted); padding: 8px 20px; border-top: 1px solid var(--border); margin-top: auto; display: flex; justify-content: space-between; align-items: center; }
+  .live-indicator { display: inline-flex; align-items: center; gap: 5px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #888; transition: background 0.3s; }
+  .live-dot.active { background: #7a9a5a; box-shadow: 0 0 4px #7a9a5a88; }
+  .live-dot.rendering { background: var(--accent); animation: pulse 0.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .adaptive-controls { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--border); }
+  .sub-label { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin: 4px 0 2px; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="sidebar-header">
+    <h1>Etching press</h1>
+    <span class="version">v0.4</span>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Source</div>
+    <div class="upload-row">
+      <div class="upload-zone" id="uploadZone">
+        <div class="upload-label">Image</div>
+        <p>Drop or click</p>
+        <input type="file" id="fileInput" accept="image/*">
+      </div>
+      <div class="upload-zone" id="normalZone">
+        <div class="upload-label">Normal map</div>
+        <p>Optional</p>
+        <input type="file" id="normalInput" accept="image/*">
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Image mapping</div>
+    <div class="control-row">
+      <label>BG threshold</label>
+      <div class="slider-wrap">
+        <input type="range" id="bgThreshold" min="0" max="0.3" value="0.05" step="0.005">
+        <span class="val" id="bgThresholdVal">0.05</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Contrast</label>
+      <div class="slider-wrap">
+        <input type="range" id="contrast" min="0.5" max="3" value="1.2" step="0.1">
+        <span class="val" id="contrastVal">1.2</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Gamma</label>
+      <div class="slider-wrap">
+        <input type="range" id="gamma" min="0.3" max="3" value="1.0" step="0.1">
+        <span class="val" id="gammaVal">1.0</span>
+      </div>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="invertImage">
+      <label for="invertImage">Invert source</label>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Output</div>
+    <div class="control-row">
+      <label>Size</label>
+      <div class="slider-wrap">
+        <input type="range" id="outputSize" min="400" max="2400" value="1200" step="100">
+        <span class="val" id="outputSizeVal">1200</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Stroke width</label>
+      <div class="slider-wrap">
+        <input type="range" id="strokeWidth" min="0.2" max="4" value="0.9" step="0.1">
+        <span class="val" id="strokeWidthVal">0.9</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Ink opacity</label>
+      <div class="slider-wrap">
+        <input type="range" id="inkOpacity" min="0.1" max="1.0" value="0.85" step="0.05">
+        <span class="val" id="inkOpacityVal">0.85</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Contours &amp; outline</div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="outlineEnabled" checked>
+      <label for="outlineEnabled">Edge outline</label>
+    </div>
+    <div class="control-row">
+      <label>Outline wt.</label>
+      <div class="slider-wrap">
+        <input type="range" id="outlineWeight" min="0.5" max="5" value="2.0" step="0.1">
+        <span class="val" id="outlineWeightVal">2.0</span>
+      </div>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="contoursEnabled">
+      <label for="contoursEnabled">Topo contours</label>
+    </div>
+    <div class="control-row">
+      <label>Levels</label>
+      <div class="slider-wrap">
+        <input type="range" id="contourLevels" min="2" max="25" value="8" step="1">
+        <span class="val" id="contourLevelsVal">8</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Smoothing</label>
+      <div class="slider-wrap">
+        <input type="range" id="contourSmoothing" min="0" max="8" value="3" step="1">
+        <span class="val" id="contourSmoothingVal">3</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Contour wt.</label>
+      <div class="slider-wrap">
+        <input type="range" id="contourWeight" min="0.2" max="3" value="0.7" step="0.1">
+        <span class="val" id="contourWeightVal">0.7</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Hatch layers</div>
+    <div id="layersContainer"></div>
+    <button id="addLayerBtn" style="width: 100%; margin-top: 4px;">+ Add layer</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Wobble</div>
+    <div class="control-row">
+      <label>Amplitude</label>
+      <div class="slider-wrap">
+        <input type="range" id="wobbleAmp" min="0" max="8" value="1.5" step="0.1">
+        <span class="val" id="wobbleAmpVal">1.5</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Frequency</label>
+      <div class="slider-wrap">
+        <input type="range" id="wobbleFreq" min="0.005" max="0.1" value="0.03" step="0.001">
+        <span class="val" id="wobbleFreqVal">0.03</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Variation</label>
+      <div class="slider-wrap">
+        <input type="range" id="wobbleVar" min="0" max="3" value="0.8" step="0.1">
+        <span class="val" id="wobbleVarVal">0.8</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Pressure</div>
+    <div class="control-row">
+      <label>Amount</label>
+      <div class="slider-wrap">
+        <input type="range" id="pressureAmt" min="0" max="1" value="0.3" step="0.05">
+        <span class="val" id="pressureAmtVal">0.3</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Speed</label>
+      <div class="slider-wrap">
+        <input type="range" id="pressureFreq" min="0.002" max="0.05" value="0.01" step="0.001">
+        <span class="val" id="pressureFreqVal">0.01</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="control-row">
+      <label>Edge softness</label>
+      <div class="slider-wrap">
+        <input type="range" id="edgeSoftness" min="0" max="1" value="0.5" step="0.05">
+        <span class="val" id="edgeSoftnessVal">0.5</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="btn-row">
+      <button id="exportSvgBtn" style="flex:1;">Export SVG</button>
+      <button id="exportPngBtn" style="flex:1;">Export PNG</button>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="live-indicator">
+      <div class="live-dot" id="liveDot"></div>
+      <span id="statusText">Waiting for image</span>
+    </div>
+    <span id="strokeCount"></span>
+  </div>
+</div>
+
+<div class="canvas-area" id="canvasArea">
+  <div class="hint" id="canvasHint">Upload an image to begin.<br>Darker pixels → denser hatching.</div>
+  <canvas id="outputCanvas" style="display:none;"></canvas>
+</div>
+
+<script>
+// ─── Perlin Noise ───
+class PerlinNoise {
+  constructor(seed) {
+    this.p = new Uint8Array(512);
+    const perm = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) perm[i] = i;
+    let s = seed || 1;
+    for (let i = 255; i > 0; i--) {
+      s = (s * 16807) % 2147483647;
+      const j = s % (i + 1);
+      [perm[i], perm[j]] = [perm[j], perm[i]];
+    }
+    for (let i = 0; i < 512; i++) this.p[i] = perm[i & 255];
+  }
+  fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+  noise(x, y) {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255;
+    const xf = x - Math.floor(x), yf = y - Math.floor(y);
+    const u = this.fade(xf), v = this.fade(yf);
+    const p = this.p;
+    const a = p[X] + Y, b = p[X + 1] + Y;
+    const g = (h, x, y) => { const k = h & 3; return ((k&1)?-1:1)*(k<2?x:y) + ((k&2)?-1:1)*(k<2?y:x); };
+    const lp = (a, b, t) => a + t * (b - a);
+    return lp(lp(g(p[a],xf,yf), g(p[b],xf-1,yf), u), lp(g(p[a+1],xf,yf-1), g(p[b+1],xf-1,yf-1), u), v);
+  }
+}
+const perlin = new PerlinNoise(42);
+const perlin2 = new PerlinNoise(137);
+const perlin3 = new PerlinNoise(271);
+
+// ─── State ───
+let sourceImage = null, normalMapImage = null;
+let luminanceMap = null, darknessMap = null;
+let dirFieldX = null, dirFieldY = null;
+let imgWidth = 0, imgHeight = 0;
+let svgPaths = [];
+let isRendering = false, renderQueued = false, renderGeneration = 0;
+
+let layers = [
+  { angle: 45, density: 7, minDark: 0, maxDark: 1.0, mode: 'parallel', densityMode: 'adaptive', minSpacing: 3, maxSpacing: 18, enabled: true },
+  { angle: 135, density: 9, minDark: 0.25, maxDark: 1.0, mode: 'parallel', densityMode: 'fixed', minSpacing: 4, maxSpacing: 20, enabled: true },
+  { angle: 0, density: 12, minDark: 0.55, maxDark: 1.0, mode: 'parallel', densityMode: 'fixed', minSpacing: 4, maxSpacing: 20, enabled: true },
+];
+
+// ─── Slider binding ───
+function bindSlider(id, reprocess) {
+  const sl = document.getElementById(id);
+  const vl = document.getElementById(id + 'Val');
+  sl.addEventListener('input', () => {
+    vl.textContent = sl.value;
+    if (reprocess && sourceImage) buildDarknessMap();
+    queueRender();
+  });
+  return sl;
+}
+const S = {};
+['outputSize','strokeWidth','inkOpacity','wobbleAmp','wobbleFreq','wobbleVar','pressureAmt','pressureFreq','edgeSoftness',
+ 'outlineWeight','contourLevels','contourSmoothing','contourWeight'].forEach(id => S[id] = bindSlider(id, false));
+['bgThreshold','contrast','gamma'].forEach(id => S[id] = bindSlider(id, true));
+
+document.getElementById('invertImage').addEventListener('change', () => { if (sourceImage) { processImage(); queueRender(); } });
+document.getElementById('outlineEnabled').addEventListener('change', queueRender);
+document.getElementById('contoursEnabled').addEventListener('change', queueRender);
+
+// ─── Image loading ───
+function setupUpload(zoneId, inputId, cb) {
+  const zone = document.getElementById(zoneId);
+  document.getElementById(inputId).addEventListener('change', e => { if (e.target.files[0]) cb(e.target.files[0], zone, inputId); });
+  zone.addEventListener('dragover', e => e.preventDefault());
+  zone.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f?.type.startsWith('image/')) cb(f, zone, inputId); });
+}
+function loadImageFile(file, zone, inputId, onDone) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      zone.classList.add('has-image');
+      zone.innerHTML = `<img src="${e.target.result}" alt="src"><input type="file" id="${inputId}" accept="image/*">`;
+      document.getElementById(inputId).addEventListener('change', ev => { if (ev.target.files[0]) loadImageFile(ev.target.files[0], zone, inputId, onDone); });
+      onDone(img);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+setupUpload('uploadZone', 'fileInput', (f, z, id) => loadImageFile(f, z, id, img => { sourceImage = img; processImage(); queueRender(); }));
+setupUpload('normalZone', 'normalInput', (f, z, id) => loadImageFile(f, z, id, img => { normalMapImage = img; processImage(); queueRender(); }));
+const canvasArea = document.getElementById('canvasArea');
+canvasArea.addEventListener('dragover', e => e.preventDefault());
+canvasArea.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f?.type.startsWith('image/')) loadImageFile(f, document.getElementById('uploadZone'), 'fileInput', img => { sourceImage = img; processImage(); queueRender(); }); });
+
+// ─── Image processing ───
+function processImage() {
+  if (!sourceImage) return;
+  const maxDim = 350;
+  const scale = Math.min(maxDim / sourceImage.width, maxDim / sourceImage.height, 1);
+  imgWidth = Math.round(sourceImage.width * scale);
+  imgHeight = Math.round(sourceImage.height * scale);
+  const c = document.createElement('canvas'); c.width = imgWidth; c.height = imgHeight;
+  const ctx = c.getContext('2d'); ctx.drawImage(sourceImage, 0, 0, imgWidth, imgHeight);
+  const d = ctx.getImageData(0, 0, imgWidth, imgHeight).data;
+  const inv = document.getElementById('invertImage').checked;
+  luminanceMap = new Float32Array(imgWidth * imgHeight);
+  for (let i = 0; i < imgWidth * imgHeight; i++) {
+    let l = (0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2]) / 255;
+    if (inv) l = 1 - l;
+    luminanceMap[i] = 1 - l;
+  }
+  buildDarknessMap();
+  buildDirectionField();
+  setStatus('Processed');
+}
+
+function buildDarknessMap() {
+  if (!luminanceMap) return;
+  const bg = parseFloat(S.bgThreshold.value), con = parseFloat(S.contrast.value), gam = parseFloat(S.gamma.value);
+  darknessMap = new Float32Array(imgWidth * imgHeight);
+  for (let i = 0; i < luminanceMap.length; i++) {
+    let v = luminanceMap[i];
+    if (v < bg) { darknessMap[i] = 0; continue; }
+    v = (v - bg) / (1 - bg);
+    v = (v - 0.5) * con + 0.5;
+    v = Math.pow(Math.max(0, Math.min(1, v)), gam);
+    darknessMap[i] = Math.max(0, Math.min(1, v));
+  }
+}
+
+function buildDirectionField() {
+  dirFieldX = new Float32Array(imgWidth * imgHeight);
+  dirFieldY = new Float32Array(imgWidth * imgHeight);
+  if (normalMapImage) {
+    const c = document.createElement('canvas'); c.width = imgWidth; c.height = imgHeight;
+    const ctx = c.getContext('2d'); ctx.drawImage(normalMapImage, 0, 0, imgWidth, imgHeight);
+    const d = ctx.getImageData(0, 0, imgWidth, imgHeight).data;
+    for (let i = 0; i < imgWidth * imgHeight; i++) {
+      const nx = (d[i*4]/255)*2-1, ny = (d[i*4+1]/255)*2-1;
+      const len = Math.sqrt(nx*nx+ny*ny)||1;
+      dirFieldX[i] = -ny/len; dirFieldY[i] = nx/len;
+    }
+  } else {
+    for (let y = 1; y < imgHeight-1; y++) for (let x = 1; x < imgWidth-1; x++) {
+      const idx = y*imgWidth+x;
+      const gx = -luminanceMap[(y-1)*imgWidth+(x-1)] - 2*luminanceMap[y*imgWidth+(x-1)] - luminanceMap[(y+1)*imgWidth+(x-1)]
+                 + luminanceMap[(y-1)*imgWidth+(x+1)] + 2*luminanceMap[y*imgWidth+(x+1)] + luminanceMap[(y+1)*imgWidth+(x+1)];
+      const gy = -luminanceMap[(y-1)*imgWidth+(x-1)] - 2*luminanceMap[(y-1)*imgWidth+x] - luminanceMap[(y-1)*imgWidth+(x+1)]
+                 + luminanceMap[(y+1)*imgWidth+(x-1)] + 2*luminanceMap[(y+1)*imgWidth+x] + luminanceMap[(y+1)*imgWidth+(x+1)];
+      const len = Math.sqrt(gx*gx+gy*gy)||1;
+      dirFieldX[idx] = -gy/len; dirFieldY[idx] = gx/len;
+    }
+    for (let x = 0; x < imgWidth; x++) { dirFieldX[x]=dirFieldX[imgWidth+x]; dirFieldY[x]=dirFieldY[imgWidth+x]; const b=(imgHeight-1)*imgWidth+x; dirFieldX[b]=dirFieldX[b-imgWidth]; dirFieldY[b]=dirFieldY[b-imgWidth]; }
+    for (let y = 0; y < imgHeight; y++) { const r=y*imgWidth; dirFieldX[r]=dirFieldX[r+1]; dirFieldY[r]=dirFieldY[r+1]; dirFieldX[r+imgWidth-1]=dirFieldX[r+imgWidth-2]; dirFieldY[r+imgWidth-1]=dirFieldY[r+imgWidth-2]; }
+  }
+}
+
+// ─── Sampling ───
+function sampleDarkness(x, y, outW, outH) {
+  const sx = (x/outW)*imgWidth, sy = (y/outH)*imgHeight;
+  const x0 = Math.floor(sx), y0 = Math.floor(sy);
+  if (x0<0||x0>=imgWidth-1||y0<0||y0>=imgHeight-1) return 0;
+  const fx = sx-x0, fy = sy-y0;
+  return darknessMap[y0*imgWidth+x0]*(1-fx)*(1-fy) + darknessMap[y0*imgWidth+x0+1]*fx*(1-fy) + darknessMap[(y0+1)*imgWidth+x0]*(1-fx)*fy + darknessMap[(y0+1)*imgWidth+x0+1]*fx*fy;
+}
+function sampleLum(x, y, outW, outH) {
+  const sx = (x/outW)*imgWidth, sy = (y/outH)*imgHeight;
+  const x0 = Math.floor(sx), y0 = Math.floor(sy);
+  if (x0<0||x0>=imgWidth-1||y0<0||y0>=imgHeight-1) return 0;
+  const fx = sx-x0, fy = sy-y0;
+  return luminanceMap[y0*imgWidth+x0]*(1-fx)*(1-fy) + luminanceMap[y0*imgWidth+x0+1]*fx*(1-fy) + luminanceMap[(y0+1)*imgWidth+x0]*(1-fx)*fy + luminanceMap[(y0+1)*imgWidth+x0+1]*fx*fy;
+}
+function sampleDir(x, y, outW, outH) {
+  const ix = Math.min(Math.max(Math.round((x/outW)*imgWidth),0),imgWidth-1);
+  const iy = Math.min(Math.max(Math.round((y/outH)*imgHeight),0),imgHeight-1);
+  const idx = iy*imgWidth+ix;
+  return { dx: dirFieldX[idx]||0, dy: dirFieldY[idx]||0 };
+}
+function isInObject(px, py, outW, outH) {
+  const ix = Math.min(Math.max(Math.round((px/outW)*imgWidth),0),imgWidth-1);
+  const iy = Math.min(Math.max(Math.round((py/outH)*imgHeight),0),imgHeight-1);
+  return luminanceMap[iy*imgWidth+ix] > parseFloat(S.bgThreshold.value);
+}
+
+// ─── Adaptive parallel hatching ───
+// Lines are placed sequentially: after drawing one line, the next line's
+// perpendicular offset is determined by sampling the darkness along the
+// previous line and computing the average spacing needed.
+function traceAdaptiveParallel(outW, outH, layer) {
+  const baseAngle = (layer.angle * Math.PI) / 180;
+  const cosA = Math.cos(baseAngle), sinA = Math.sin(baseAngle);
+  const perpX = -sinA, perpY = cosA;
+  const diagLen = Math.sqrt(outW*outW + outH*outH);
+  const stepSize = 2.5;
+  const totalSteps = Math.ceil(diagLen * 2 / stepSize);
+  const minSp = layer.minSpacing, maxSp = layer.maxSpacing;
+  const edgeSoft = parseFloat(S.edgeSoftness.value);
+  const cx = outW / 2, cy = outH / 2;
+
+  const allPaths = [];
+
+  // Trace lines from center outward in both perpendicular directions
+  for (let side = -1; side <= 1; side += 2) {
+    let perpOffset = (side === 1) ? 0 : -1; // start: 0 for positive side, skip 0 for negative
+    let currentOffset = perpOffset;
+
+    for (let lineCount = 0; lineCount < 500; lineCount++) {
+      if (side === -1 && lineCount === 0) { currentOffset = 0; }
+
+      const lineStartX = cx + perpX * currentOffset - cosA * diagLen;
+      const lineStartY = cy + perpY * currentOffset - sinA * diagLen;
+
+      let pathPoints = [];
+      let darkSum = 0, darkCount = 0;
+
+      for (let s = 0; s <= totalSteps; s++) {
+        let px = lineStartX + cosA * s * stepSize;
+        let py = lineStartY + sinA * s * stepSize;
+
+        if (px < -10 || px > outW + 10 || py < -10 || py > outH + 10) {
+          if (pathPoints.length > 2) allPaths.push(pathPoints);
+          pathPoints = [];
+          continue;
+        }
+
+        if (!isInObject(px, py, outW, outH)) {
+          if (pathPoints.length > 2) allPaths.push(pathPoints);
+          pathPoints = [];
+          continue;
+        }
+
+        const darkness = sampleDarkness(px, py, outW, outH);
+
+        // Edge softening: near min/max boundaries, use stochastic cutoff
+        let draw = true;
+        if (darkness < layer.minDark) {
+          draw = false;
+        } else if (darkness > layer.maxDark) {
+          draw = false;
+        } else if (edgeSoft > 0) {
+          // Soft boundary near minDark
+          const fadeRange = edgeSoft * 0.15;
+          if (darkness < layer.minDark + fadeRange) {
+            const t = (darkness - layer.minDark) / fadeRange;
+            const noise = perlin3.noise(px * 0.05 + lineCount * 3.7, py * 0.05) * 0.5 + 0.5;
+            if (noise > t) draw = false;
+          }
+          // Soft boundary near maxDark
+          if (darkness > layer.maxDark - fadeRange) {
+            const t = (layer.maxDark - darkness) / fadeRange;
+            const noise = perlin3.noise(px * 0.05 + lineCount * 5.1, py * 0.05 + 100) * 0.5 + 0.5;
+            if (noise > t) draw = false;
+          }
+        }
+
+        if (!draw) {
+          if (pathPoints.length > 2) allPaths.push(pathPoints);
+          pathPoints = [];
+          continue;
+        }
+
+        // Gradient deflection
+        const dir = sampleDir(px, py, outW, outH);
+        const infl = darkness * 0.25;
+        px += dir.dx * infl * maxSp * 0.15;
+        py += dir.dy * infl * maxSp * 0.15;
+
+        pathPoints.push({ x: px, y: py, darkness });
+        darkSum += darkness;
+        darkCount++;
+      }
+      if (pathPoints.length > 2) allPaths.push(pathPoints);
+
+      // Compute next line offset based on average darkness along this line
+      let avgDark = darkCount > 0 ? darkSum / darkCount : 0;
+      // Map darkness to spacing: dark → minSpacing, light → maxSpacing
+      let nextSpacing = maxSp - (maxSp - minSp) * Math.max(0, Math.min(1, avgDark));
+      // If we drew nothing, use max spacing to skip ahead
+      if (darkCount === 0) nextSpacing = maxSp;
+
+      currentOffset += nextSpacing * side;
+
+      // Stop if we've gone past the canvas
+      const checkX = cx + perpX * currentOffset;
+      const checkY = cy + perpY * currentOffset;
+      if (checkX < -diagLen || checkX > outW + diagLen || checkY < -diagLen || checkY > outH + diagLen) break;
+    }
+  }
+  return allPaths;
+}
+
+// ─── Fixed parallel hatching (original) ───
+function traceFixedParallel(outW, outH, layer) {
+  const baseAngle = (layer.angle * Math.PI) / 180;
+  const spacing = layer.density;
+  const cosA = Math.cos(baseAngle), sinA = Math.sin(baseAngle);
+  const perpX = -sinA, perpY = cosA;
+  const diagLen = Math.sqrt(outW*outW + outH*outH);
+  const numLines = Math.ceil(diagLen / spacing);
+  const cx = outW / 2, cy = outH / 2;
+  const stepSize = 2.5;
+  const totalSteps = Math.ceil(diagLen * 2 / stepSize);
+  const edgeSoft = parseFloat(S.edgeSoftness.value);
+  const allPaths = [];
+
+  for (let i = -numLines; i <= numLines; i++) {
+    const startX = cx + perpX * i * spacing - cosA * diagLen;
+    const startY = cy + perpY * i * spacing - sinA * diagLen;
+    let pathPoints = [];
+    for (let s = 0; s <= totalSteps; s++) {
+      let px = startX + cosA * s * stepSize;
+      let py = startY + sinA * s * stepSize;
+      if (px < -10 || px > outW + 10 || py < -10 || py > outH + 10) { if (pathPoints.length > 2) allPaths.push(pathPoints); pathPoints = []; continue; }
+      if (!isInObject(px, py, outW, outH)) { if (pathPoints.length > 2) allPaths.push(pathPoints); pathPoints = []; continue; }
+      const darkness = sampleDarkness(px, py, outW, outH);
+
+      let draw = darkness >= layer.minDark && darkness <= layer.maxDark;
+      if (draw && edgeSoft > 0) {
+        const fadeRange = edgeSoft * 0.15;
+        if (darkness < layer.minDark + fadeRange) {
+          const t = (darkness - layer.minDark) / fadeRange;
+          if (perlin3.noise(px * 0.05 + i * 3.7, py * 0.05) * 0.5 + 0.5 > t) draw = false;
+        }
+        if (draw && darkness > layer.maxDark - fadeRange) {
+          const t = (layer.maxDark - darkness) / fadeRange;
+          if (perlin3.noise(px * 0.05 + i * 5.1, py * 0.05 + 100) * 0.5 + 0.5 > t) draw = false;
+        }
+      }
+      if (!draw) { if (pathPoints.length > 2) allPaths.push(pathPoints); pathPoints = []; continue; }
+
+      const dir = sampleDir(px, py, outW, outH);
+      px += dir.dx * darkness * 0.3 * spacing * 0.2;
+      py += dir.dy * darkness * 0.3 * spacing * 0.2;
+      pathPoints.push({ x: px, y: py, darkness });
+    }
+    if (pathPoints.length > 2) allPaths.push(pathPoints);
+  }
+  return allPaths;
+}
+
+// ─── Streamline tracing ───
+function traceStreamlines(outW, outH, layer) {
+  const spacing = layer.densityMode === 'adaptive' ? layer.minSpacing : layer.density;
+  const maxSp = layer.densityMode === 'adaptive' ? layer.maxSpacing : layer.density;
+  const minDark = layer.minDark, maxDark = layer.maxDark;
+  const baseAngle = (layer.angle * Math.PI) / 180;
+  const cosA = Math.cos(baseAngle), sinA = Math.sin(baseAngle);
+  const stepSize = 2;
+  const maxLen = Math.sqrt(outW*outW + outH*outH);
+  const maxSteps = Math.ceil(maxLen / stepSize);
+  const edgeSoft = parseFloat(S.edgeSoftness.value);
+
+  // Occupancy grid
+  const effectiveSpacing = layer.densityMode === 'adaptive' ? spacing : layer.density;
+  const cellSize = Math.max(1, Math.floor(effectiveSpacing * 0.5));
+  const gridW = Math.ceil(outW / cellSize) + 2;
+  const gridH = Math.ceil(outH / cellSize) + 2;
+  const grid = new Uint8Array(gridW * gridH);
+
+  function isFree(px, py) {
+    const gx = Math.floor(px / cellSize), gy = Math.floor(py / cellSize);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const cx = gx+dx, cy = gy+dy;
+      if (cx >= 0 && cx < gridW && cy >= 0 && cy < gridH && grid[cy * gridW + cx]) return false;
+    }
+    return true;
+  }
+  function mark(px, py) {
+    const gx = Math.floor(px / cellSize), gy = Math.floor(py / cellSize);
+    if (gx >= 0 && gx < gridW && gy >= 0 && gy < gridH) grid[gy * gridW + gx] = 1;
+  }
+
+  const perpX = -sinA, perpY = cosA;
+  const numSeeds = Math.ceil(maxLen / effectiveSpacing) + 1;
+  const cx = outW / 2, cy = outH / 2;
+  const seedStep = effectiveSpacing * 3;
+  const numAlong = Math.ceil(maxLen / seedStep);
+
+  const seeds = [];
+  for (let i = -numSeeds; i <= numSeeds; i++) for (let j = -numAlong; j <= numAlong; j++) {
+    const sx = cx + perpX * i * effectiveSpacing + cosA * j * seedStep;
+    const sy = cy + perpY * i * effectiveSpacing + sinA * j * seedStep;
+    if (sx < -10 || sx > outW + 10 || sy < -10 || sy > outH + 10) continue;
+    if (!isInObject(sx, sy, outW, outH)) continue;
+    const d = sampleDarkness(sx, sy, outW, outH);
+    if (d < minDark) continue;
+    seeds.push({ x: sx, y: sy, dist: Math.abs(i) + Math.abs(j) * 0.1 });
+  }
+  seeds.sort((a, b) => a.dist - b.dist);
+
+  const allPaths = [];
+  for (const seed of seeds) {
+    if (!isFree(seed.x, seed.y)) continue;
+    const fwd = traceOneStream(seed.x, seed.y, 1);
+    const bwd = traceOneStream(seed.x, seed.y, -1);
+    bwd.reverse();
+    const line = bwd.length > 0 ? [...bwd, ...fwd.slice(1)] : fwd;
+    if (line.length >= 6) { for (const pt of line) mark(pt.x, pt.y); allPaths.push(line); }
+  }
+
+  function traceOneStream(sx, sy, dir) {
+    const pts = [];
+    let px = sx, py = sy, tdx = cosA * dir, tdy = sinA * dir;
+    for (let s = 0; s < maxSteps; s++) {
+      if (px < 0 || px >= outW || py < 0 || py >= outH) break;
+      if (!isInObject(px, py, outW, outH)) break;
+      const darkness = sampleDarkness(px, py, outW, outH);
+
+      let draw = darkness >= minDark && darkness <= maxDark;
+      if (draw && edgeSoft > 0) {
+        const fadeRange = edgeSoft * 0.15;
+        if (darkness < minDark + fadeRange) { const t = (darkness - minDark) / fadeRange; if (perlin3.noise(px*0.05+s*0.3, py*0.05)*0.5+0.5 > t) draw = false; }
+        if (draw && darkness > maxDark - fadeRange) { const t = (maxDark - darkness) / fadeRange; if (perlin3.noise(px*0.05+s*0.3+99, py*0.05)*0.5+0.5 > t) draw = false; }
+      }
+      if (!draw) break;
+
+      if (s > 3 && !isFree(px, py)) break;
+      pts.push({ x: px, y: py, darkness });
+
+      const fd = sampleDir(px, py, outW, outH);
+      let fx = fd.dx, fy = fd.dy;
+      if (fx*tdx + fy*tdy < 0) { fx = -fx; fy = -fy; }
+      let mx = fx*0.5 + cosA*dir*0.25 + tdx*0.25;
+      let my = fy*0.5 + sinA*dir*0.25 + tdy*0.25;
+      const ml = Math.sqrt(mx*mx+my*my)||1;
+      tdx = mx/ml; tdy = my/ml;
+      px += tdx * stepSize; py += tdy * stepSize;
+    }
+    return pts;
+  }
+  return allPaths;
+}
+
+// ─── Marching squares contour extraction ───
+function traceContours(outW, outH) {
+  const levels = parseInt(S.contourLevels.value);
+  const smoothPasses = parseInt(S.contourSmoothing.value);
+  const allContours = [];
+
+  // Sample grid at a reasonable resolution
+  const res = Math.min(imgWidth, 300);
+  const aspect = imgHeight / imgWidth;
+  const gw = res, gh = Math.round(res * aspect);
+  const scaleX = outW / gw, scaleY = outH / gh;
+
+  // Build sampled grid from darknessMap
+  const grid = new Float32Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const sx = (x / gw) * imgWidth, sy = (y / gh) * imgHeight;
+    const ix = Math.min(Math.floor(sx), imgWidth-1), iy = Math.min(Math.floor(sy), imgHeight-1);
+    grid[y * gw + x] = darknessMap[iy * imgWidth + ix];
+  }
+
+  for (let li = 0; li < levels; li++) {
+    const threshold = (li + 1) / (levels + 1);
+    const segments = [];
+
+    // Marching squares
+    for (let y = 0; y < gh - 1; y++) for (let x = 0; x < gw - 1; x++) {
+      const tl = grid[y*gw+x], tr = grid[y*gw+x+1];
+      const bl = grid[(y+1)*gw+x], br = grid[(y+1)*gw+x+1];
+      const config = (tl >= threshold ? 8 : 0) | (tr >= threshold ? 4 : 0) | (br >= threshold ? 2 : 0) | (bl >= threshold ? 1 : 0);
+      if (config === 0 || config === 15) continue;
+
+      // Interpolate edge crossings
+      const lerp = (a, b) => (threshold - a) / (b - a);
+      const top = lerp(tl, tr), right = lerp(tr, br), bottom = lerp(bl, br), left = lerp(tl, bl);
+
+      const pts = {
+        t: { x: (x + top) * scaleX, y: y * scaleY },
+        r: { x: (x + 1) * scaleX, y: (y + right) * scaleY },
+        b: { x: (x + bottom) * scaleX, y: (y + 1) * scaleY },
+        l: { x: x * scaleX, y: (y + left) * scaleY }
+      };
+
+      const addSeg = (a, b) => segments.push([pts[a], pts[b]]);
+      switch(config) {
+        case 1: addSeg('l','b'); break;
+        case 2: addSeg('b','r'); break;
+        case 3: addSeg('l','r'); break;
+        case 4: addSeg('t','r'); break;
+        case 5: addSeg('l','t'); addSeg('b','r'); break;
+        case 6: addSeg('t','b'); break;
+        case 7: addSeg('l','t'); break;
+        case 8: addSeg('t','l'); break;
+        case 9: addSeg('t','b'); break;
+        case 10: addSeg('t','r'); addSeg('l','b'); break;
+        case 11: addSeg('t','r'); break;
+        case 12: addSeg('l','r'); break;
+        case 13: addSeg('b','r'); break;
+        case 14: addSeg('l','b'); break;
+      }
+    }
+
+    // Chain segments into polylines
+    const chains = chainSegments(segments);
+    for (let chain of chains) {
+      // Smooth
+      for (let p = 0; p < smoothPasses; p++) chain = smoothChain(chain);
+      if (chain.length >= 4) {
+        // Add darkness values
+        const contour = chain.map(pt => ({
+          x: pt.x, y: pt.y,
+          darkness: sampleDarkness(pt.x, pt.y, outW, outH)
+        }));
+        allContours.push({ points: contour, level: threshold });
+      }
+    }
+  }
+  return allContours;
+}
+
+function chainSegments(segments) {
+  if (segments.length === 0) return [];
+  const eps = 1.5;
+  const used = new Uint8Array(segments.length);
+  const chains = [];
+
+  function dist(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+
+  for (let i = 0; i < segments.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    let chain = [segments[i][0], segments[i][1]];
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let j = 0; j < segments.length; j++) {
+        if (used[j]) continue;
+        const s = segments[j];
+        const head = chain[0], tail = chain[chain.length - 1];
+        if (dist(tail, s[0]) < eps) { chain.push(s[1]); used[j] = 1; changed = true; }
+        else if (dist(tail, s[1]) < eps) { chain.push(s[0]); used[j] = 1; changed = true; }
+        else if (dist(head, s[1]) < eps) { chain.unshift(s[0]); used[j] = 1; changed = true; }
+        else if (dist(head, s[0]) < eps) { chain.unshift(s[1]); used[j] = 1; changed = true; }
+      }
+    }
+    chains.push(chain);
+  }
+  return chains;
+}
+
+function smoothChain(chain) {
+  if (chain.length < 3) return chain;
+  const out = [chain[0]];
+  for (let i = 1; i < chain.length - 1; i++) {
+    out.push({
+      x: chain[i-1].x * 0.25 + chain[i].x * 0.5 + chain[i+1].x * 0.25,
+      y: chain[i-1].y * 0.25 + chain[i].y * 0.5 + chain[i+1].y * 0.25
+    });
+  }
+  out.push(chain[chain.length - 1]);
+  return out;
+}
+
+// ─── Outline extraction ───
+function traceOutline(outW, outH) {
+  // Extract outline at the BG threshold level using marching squares
+  const res = Math.min(imgWidth, 300);
+  const aspect = imgHeight / imgWidth;
+  const gw = res, gh = Math.round(res * aspect);
+  const scaleX = outW / gw, scaleY = outH / gh;
+  const bg = parseFloat(S.bgThreshold.value);
+  const smoothPasses = parseInt(S.contourSmoothing.value);
+
+  const grid = new Float32Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const sx = (x/gw)*imgWidth, sy = (y/gh)*imgHeight;
+    const ix = Math.min(Math.floor(sx), imgWidth-1), iy = Math.min(Math.floor(sy), imgHeight-1);
+    grid[y*gw+x] = luminanceMap[iy*imgWidth+ix];
+  }
+
+  const threshold = bg + 0.01;
+  const segments = [];
+  for (let y = 0; y < gh-1; y++) for (let x = 0; x < gw-1; x++) {
+    const tl = grid[y*gw+x], tr = grid[y*gw+x+1], bl = grid[(y+1)*gw+x], br = grid[(y+1)*gw+x+1];
+    const config = (tl>=threshold?8:0)|(tr>=threshold?4:0)|(br>=threshold?2:0)|(bl>=threshold?1:0);
+    if (config === 0 || config === 15) continue;
+    const lerp = (a, b) => (threshold-a)/(b-a);
+    const top = lerp(tl,tr), right = lerp(tr,br), bottom = lerp(bl,br), left = lerp(tl,bl);
+    const pts = {
+      t:{x:(x+top)*scaleX,y:y*scaleY}, r:{x:(x+1)*scaleX,y:(y+right)*scaleY},
+      b:{x:(x+bottom)*scaleX,y:(y+1)*scaleY}, l:{x:x*scaleX,y:(y+left)*scaleY}
+    };
+    const addSeg = (a,b) => segments.push([pts[a],pts[b]]);
+    switch(config) {
+      case 1: addSeg('l','b'); break; case 2: addSeg('b','r'); break; case 3: addSeg('l','r'); break;
+      case 4: addSeg('t','r'); break; case 5: addSeg('l','t'); addSeg('b','r'); break; case 6: addSeg('t','b'); break;
+      case 7: addSeg('l','t'); break; case 8: addSeg('t','l'); break; case 9: addSeg('t','b'); break;
+      case 10: addSeg('t','r'); addSeg('l','b'); break; case 11: addSeg('t','r'); break;
+      case 12: addSeg('l','r'); break; case 13: addSeg('b','r'); break; case 14: addSeg('l','b'); break;
+    }
+  }
+
+  const chains = chainSegments(segments);
+  const outlines = [];
+  for (let chain of chains) {
+    for (let p = 0; p < smoothPasses + 2; p++) chain = smoothChain(chain);
+    if (chain.length >= 6) {
+      outlines.push(chain.map(pt => ({ x: pt.x, y: pt.y, darkness: 0.8 })));
+    }
+  }
+  return outlines;
+}
+
+// ─── Wobble ───
+function applyWobble(points, seed, wAmp, wFreq, wVar) {
+  const result = [];
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i];
+    const nv = perlin.noise(pt.x * wFreq + seed, pt.y * wFreq + seed * 0.7);
+    const vn = perlin2.noise(seed * 0.1, i * 0.015) * wVar;
+    let px = 0, py = 1;
+    if (i < points.length-1) { const dx = points[i+1].x-pt.x, dy = points[i+1].y-pt.y, l = Math.sqrt(dx*dx+dy*dy)||1; px = -dy/l; py = dx/l; }
+    else if (i > 0) { const dx = pt.x-points[i-1].x, dy = pt.y-points[i-1].y, l = Math.sqrt(dx*dx+dy*dy)||1; px = -dy/l; py = dx/l; }
+    result.push({ x: pt.x + px * nv * (wAmp + vn), y: pt.y + py * nv * (wAmp + vn), darkness: pt.darkness });
+  }
+  return result;
+}
+
+// ─── Draw stroke ───
+function drawStroke(ctx, points, baseWidth, pAmt, pFreq, seed, opacity) {
+  if (points.length < 2) return;
+  ctx.strokeStyle = `rgba(25, 20, 15, ${opacity})`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i], p1 = points[i+1];
+    const pn = perlin.noise(i * pFreq + seed * 0.01, seed * 0.03);
+    const dm = p0.darkness || 0.5;
+    ctx.lineWidth = Math.max(0.15, baseWidth * (1 + pn * pAmt) * (0.5 + dm * 0.7));
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    if (i < points.length - 2) { const mx = (p0.x+p1.x)/2, my = (p0.y+p1.y)/2; ctx.quadraticCurveTo(p0.x, p0.y, mx, my); }
+    else ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+  }
+}
+
+// ─── Main render ───
+async function render() {
+  if (!sourceImage || !darknessMap) return;
+  if (isRendering) { renderQueued = true; return; }
+  isRendering = true;
+  const gen = ++renderGeneration;
+  setLive('rendering');
+
+  const outSize = parseInt(S.outputSize.value);
+  const aspect = imgHeight / imgWidth;
+  const outW = outSize, outH = Math.round(outSize * aspect);
+
+  const canvas = document.getElementById('outputCanvas');
+  canvas.width = outW; canvas.height = outH;
+  canvas.style.display = 'block';
+  document.getElementById('canvasHint').style.display = 'none';
+
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#faf8f3';
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+  const strokeW = parseFloat(S.strokeWidth.value);
+  const opacity = parseFloat(S.inkOpacity.value);
+  const wAmp = parseFloat(S.wobbleAmp.value);
+  const wFreq = parseFloat(S.wobbleFreq.value);
+  const wVar = parseFloat(S.wobbleVar.value);
+  const pAmt = parseFloat(S.pressureAmt.value);
+  const pFreq = parseFloat(S.pressureFreq.value);
+
+  svgPaths = [];
+  let totalStrokes = 0;
+
+  // 1. Draw contours first (underneath)
+  if (document.getElementById('contoursEnabled').checked) {
+    const contourW = parseFloat(S.contourWeight.value);
+    const contours = traceContours(outW, outH);
+    for (let ci = 0; ci < contours.length; ci++) {
+      if (gen !== renderGeneration) { isRendering = false; return; }
+      const seed = 50000 + ci * 11.3;
+      const wobbled = applyWobble(contours[ci].points, seed, wAmp * 0.6, wFreq, wVar * 0.5);
+      drawStroke(ctx, wobbled, contourW, pAmt * 0.5, pFreq, seed, opacity * 0.7);
+      svgPaths.push({ points: wobbled, seed, width: contourW, opacity: opacity * 0.7 });
+      totalStrokes++;
+    }
+    await new Promise(r => setTimeout(r, 5));
+  }
+
+  // 2. Draw hatch layers
+  const enabledLayers = layers.filter(l => l.enabled);
+  for (let li = 0; li < enabledLayers.length; li++) {
+    if (gen !== renderGeneration) { isRendering = false; return; }
+    const layer = enabledLayers[li];
+    let rawPaths;
+
+    if (layer.mode === 'streamline') {
+      rawPaths = traceStreamlines(outW, outH, layer);
+    } else if (layer.densityMode === 'adaptive') {
+      rawPaths = traceAdaptiveParallel(outW, outH, layer);
+    } else {
+      rawPaths = traceFixedParallel(outW, outH, layer);
+    }
+
+    for (let pi = 0; pi < rawPaths.length; pi++) {
+      if (gen !== renderGeneration) { isRendering = false; return; }
+      const seed = li * 10000 + pi * 7.3;
+      const wobbled = applyWobble(rawPaths[pi], seed, wAmp, wFreq, wVar);
+      drawStroke(ctx, wobbled, strokeW, pAmt, pFreq, seed, opacity);
+      svgPaths.push({ points: wobbled, seed, width: strokeW, opacity });
+      totalStrokes++;
+    }
+    await new Promise(r => setTimeout(r, 5));
+  }
+
+  // 3. Draw outline on top
+  if (document.getElementById('outlineEnabled').checked) {
+    const olW = parseFloat(S.outlineWeight.value);
+    const outlines = traceOutline(outW, outH);
+    for (let oi = 0; oi < outlines.length; oi++) {
+      if (gen !== renderGeneration) { isRendering = false; return; }
+      const seed = 90000 + oi * 13.7;
+      const wobbled = applyWobble(outlines[oi], seed, wAmp * 0.8, wFreq * 0.7, wVar * 0.4);
+      drawStroke(ctx, wobbled, olW, pAmt * 0.3, pFreq, seed, Math.min(1, opacity * 1.1));
+      svgPaths.push({ points: wobbled, seed, width: olW, opacity: Math.min(1, opacity * 1.1) });
+      totalStrokes++;
+    }
+  }
+
+  document.getElementById('strokeCount').textContent = totalStrokes + ' strokes';
+  setLive('ready');
+  isRendering = false;
+  if (renderQueued) { renderQueued = false; render(); }
+}
+
+// ─── Debounced live render ───
+let renderTimeout = null;
+function queueRender() {
+  if (!sourceImage) return;
+  clearTimeout(renderTimeout);
+  setLive('waiting');
+  renderTimeout = setTimeout(() => { renderGeneration++; render(); }, 300);
+}
+
+function setStatus(msg) { document.getElementById('statusText').textContent = msg; }
+function setLive(state) {
+  const dot = document.getElementById('liveDot');
+  dot.className = 'live-dot';
+  if (state === 'rendering') { dot.classList.add('rendering'); setStatus('Rendering...'); }
+  else if (state === 'ready') { dot.classList.add('active'); setStatus('Ready'); }
+  else setStatus('Pending...');
+}
+
+// ─── Export SVG ───
+document.getElementById('exportSvgBtn').addEventListener('click', () => {
+  if (svgPaths.length === 0) return;
+  const outSize = parseInt(S.outputSize.value);
+  const aspect = imgHeight / imgWidth;
+  const outW = outSize, outH = Math.round(outSize * aspect);
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${outW} ${outH}">\n`;
+  svg += `<rect width="${outW}" height="${outH}" fill="#faf8f3"/>\n`;
+  for (const path of svgPaths) {
+    if (path.points.length < 2) continue;
+    let d = `M${path.points[0].x.toFixed(1)},${path.points[0].y.toFixed(1)}`;
+    for (let i = 1; i < path.points.length; i++) d += `L${path.points[i].x.toFixed(1)},${path.points[i].y.toFixed(1)}`;
+    svg += `<path d="${d}" fill="none" stroke="rgba(25,20,15,${path.opacity||0.85})" stroke-width="${path.width||1}" stroke-linecap="round"/>\n`;
+  }
+  svg += `</svg>`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  a.download = 'etching.svg'; a.click();
+});
+
+document.getElementById('exportPngBtn').addEventListener('click', () => {
+  const c = document.getElementById('outputCanvas');
+  if (!c.width) return;
+  const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'etching.png'; a.click();
+});
+
+// ─── Layer UI ───
+function renderLayers() {
+  const container = document.getElementById('layersContainer');
+  container.innerHTML = '';
+  layers.forEach((layer, idx) => {
+    const isAdaptive = layer.densityMode === 'adaptive';
+    const div = document.createElement('div');
+    div.className = 'layer-item';
+    div.innerHTML = `
+      <div class="layer-header">
+        <div class="lh-left">
+          <input type="checkbox" ${layer.enabled?'checked':''} data-idx="${idx}" class="layer-toggle">
+          <span>Layer ${idx+1}</span>
+        </div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <select data-idx="${idx}" class="layer-mode">
+            <option value="parallel" ${layer.mode==='parallel'?'selected':''}>Parallel</option>
+            <option value="streamline" ${layer.mode==='streamline'?'selected':''}>Streamline</option>
+          </select>
+          <button class="sm layer-remove" data-idx="${idx}">&times;</button>
+        </div>
+      </div>
+      <div class="layer-controls">
+        <div class="control-row">
+          <label>Angle</label>
+          <div class="slider-wrap">
+            <input type="range" min="0" max="180" value="${layer.angle}" step="1" class="layer-slider" data-idx="${idx}" data-prop="angle">
+            <span class="val">${layer.angle}\u00B0</span>
+          </div>
+        </div>
+        <div class="control-row">
+          <label>Density</label>
+          <div class="slider-wrap">
+            <select data-idx="${idx}" class="density-mode-select" style="min-width:65px;">
+              <option value="fixed" ${!isAdaptive?'selected':''}>Fixed</option>
+              <option value="adaptive" ${isAdaptive?'selected':''}>Adaptive</option>
+            </select>
+          </div>
+        </div>
+        ${isAdaptive ? `
+        <div class="control-row">
+          <label>Min sp.</label>
+          <div class="slider-wrap">
+            <input type="range" min="2" max="15" value="${layer.minSpacing}" step="0.5" class="layer-slider" data-idx="${idx}" data-prop="minSpacing">
+            <span class="val">${layer.minSpacing}</span>
+          </div>
+        </div>
+        <div class="control-row">
+          <label>Max sp.</label>
+          <div class="slider-wrap">
+            <input type="range" min="5" max="40" value="${layer.maxSpacing}" step="0.5" class="layer-slider" data-idx="${idx}" data-prop="maxSpacing">
+            <span class="val">${layer.maxSpacing}</span>
+          </div>
+        </div>
+        ` : `
+        <div class="control-row">
+          <label>Spacing</label>
+          <div class="slider-wrap">
+            <input type="range" min="2" max="30" value="${layer.density}" step="0.5" class="layer-slider" data-idx="${idx}" data-prop="density">
+            <span class="val">${layer.density}</span>
+          </div>
+        </div>
+        `}
+        <div class="control-row">
+          <label>Min dark</label>
+          <div class="slider-wrap">
+            <input type="range" min="0" max="1" value="${layer.minDark}" step="0.05" class="layer-slider" data-idx="${idx}" data-prop="minDark">
+            <span class="val">${layer.minDark}</span>
+          </div>
+        </div>
+        <div class="control-row">
+          <label>Max dark</label>
+          <div class="slider-wrap">
+            <input type="range" min="0" max="1" value="${layer.maxDark}" step="0.05" class="layer-slider" data-idx="${idx}" data-prop="maxDark">
+            <span class="val">${layer.maxDark}</span>
+          </div>
+        </div>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+
+  // Bind events
+  container.querySelectorAll('.layer-toggle').forEach(cb => {
+    cb.addEventListener('change', e => { layers[parseInt(e.target.dataset.idx)].enabled = e.target.checked; queueRender(); });
+  });
+  container.querySelectorAll('.layer-mode').forEach(sel => {
+    sel.addEventListener('change', e => { layers[parseInt(e.target.dataset.idx)].mode = e.target.value; queueRender(); });
+  });
+  container.querySelectorAll('.density-mode-select').forEach(sel => {
+    sel.addEventListener('change', e => { layers[parseInt(e.target.dataset.idx)].densityMode = e.target.value; renderLayers(); queueRender(); });
+  });
+  container.querySelectorAll('.layer-remove').forEach(btn => {
+    btn.addEventListener('click', e => { layers.splice(parseInt(e.target.dataset.idx), 1); renderLayers(); queueRender(); });
+  });
+  container.querySelectorAll('.layer-slider').forEach(sl => {
+    sl.addEventListener('input', e => {
+      const idx = parseInt(e.target.dataset.idx);
+      layers[idx][e.target.dataset.prop] = parseFloat(e.target.value);
+      e.target.nextElementSibling.textContent = e.target.value + (e.target.dataset.prop === 'angle' ? '\u00B0' : '');
+      queueRender();
+    });
+  });
+}
+
+document.getElementById('addLayerBtn').addEventListener('click', () => {
+  const angles = [0, 30, 45, 60, 90, 120, 135, 150];
+  layers.push({ angle: angles[layers.length % angles.length], density: 10, minDark: 0.4, maxDark: 1.0, mode: 'parallel', densityMode: 'fixed', minSpacing: 4, maxSpacing: 20, enabled: true });
+  renderLayers(); queueRender();
+});
+
+renderLayers();
+</script>
+</body>
+</html>
